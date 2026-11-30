@@ -1,0 +1,15 @@
+action: send
+channel:
+  $ref: '../../asyncapi.yaml#/channels/product.events'
+messages:
+  - $ref: '../../asyncapi.yaml#/channels/product.events/messages/ProductRecord'
+  - $ref: '../../asyncapi.yaml#/channels/product.events/messages/ProductTombstone'
+x-contracts:
+  - contractId: 1
+    name: publishProductEvents-created
+    serviceName: product-service
+    triggeredBy: createProduct()
+  - contractId: 2
+    name: publishProductEvents-deleted
+    serviceName: product-service
+    triggeredBy: deleteProduct()

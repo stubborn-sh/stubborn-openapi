@@ -1,1 +1,2 @@
 sh.stubborn.contract.openapi.converter.OpenApiContractConverter
+sh.stubborn.contract.openapi.converter.AsyncApiContractConverter

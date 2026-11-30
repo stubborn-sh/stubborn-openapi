@@ -47,6 +47,8 @@
 
 		<!-- Swagger / OpenAPI parser -->
 		<swagger-parser.version>2.1.48</swagger-parser.version>
+		<!-- JSON Schema validation (AsyncAPI); same version swagger-parser brings in -->
+		<json-schema-validator.version>1.5.9</json-schema-validator.version>
 
 		<!-- Static analysis -->
 		<spring-javaformat.version>0.0.48</spring-javaformat.version>
@@ -118,6 +120,16 @@
 			<version>${swagger-parser.version}</version>
 		</dependency>
 
+		<!--
+		  JSON Schema validation of AsyncAPI message payloads, headers and Kafka keys.
+		  Already on the classpath through swagger-parser; declared because the AsyncAPI
+		  validator uses it directly. Kept at the version swagger-parser uses.
+		-->
+		<dependency>
+			<groupId>com.networknt</groupId>
+			<artifactId>json-schema-validator</artifactId>
+			<version>${json-schema-validator.version}</version>
+		</dependency>
 		<!-- Null safety -->
 		<dependency>
 			<groupId>org.jspecify</groupId>

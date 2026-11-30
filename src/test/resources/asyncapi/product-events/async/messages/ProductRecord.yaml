@@ -1,0 +1,21 @@
+name: ProductRecord
+contentType: application/json
+traits:
+  - $ref: ../traits/CommonHeaders.yaml
+payload:
+  schemaFormat: application/vnd.oai.openapi;version=3.0.0
+  schema:
+    $ref: ../../components/schemas/Product.yaml
+bindings:
+  kafka:
+    key:
+      $ref: ../schemas/ProductKey.yaml
+    bindingVersion: 0.5.0
+x-contracts:
+  - contractId: 1
+    key: SKU-12345
+    headers:
+      eventType: PRODUCT_UPSERTED
+    body:
+      sku: SKU-12345
+      name: Coffee mug

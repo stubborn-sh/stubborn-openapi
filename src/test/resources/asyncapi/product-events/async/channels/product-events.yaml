@@ -1,0 +1,12 @@
+address: product.events
+messages:
+  ProductRecord:
+    $ref: ../messages/ProductRecord.yaml
+  ProductTombstone:
+    $ref: ../messages/ProductTombstone.yaml
+bindings:
+  kafka:
+    topicConfiguration:
+      cleanup.policy:
+        - compact
+    bindingVersion: 0.5.0

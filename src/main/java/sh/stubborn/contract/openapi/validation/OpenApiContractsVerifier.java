@@ -21,15 +21,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
-import java.util.ServiceLoader;
-import java.util.stream.Collectors;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import org.jspecify.annotations.Nullable;
 
 import sh.stubborn.contract.spec.Contract;
-import sh.stubborn.contract.spec.ContractConverter;
 import sh.stubborn.contract.verifier.converter.YamlContractConverter;
 
 /**
@@ -65,10 +62,11 @@ public class OpenApiContractsVerifier {
 		}
 
 		OpenApiSpecIndex specIndex = OpenApiSpecIndex.from(openAPI);
-		List<ContractSource> contracts = new ContractLoader().load(contractsDir, violations);
-		for (ContractSource contractSource : contracts) {
-			Contract contract = contractSource.contract();
-			if (contract.getIgnored() || contract.getInProgress()) {
+		List<ContractFiles.Source> contracts = ContractFiles.load(contractsDir,
+				(path, name, message) -> violations.add(new OpenApiContractViolation(path, name, message)));
+		for (ContractFiles.Source contractSource : contracts) {
+			// messaging contracts are checked against an AsyncAPI document instead
+			if (contractSource.skipped() || contractSource.messaging()) {
 				continue;
 			}
 			validateContract(specIndex, contractSource, violations);
@@ -98,14 +96,15 @@ public class OpenApiContractsVerifier {
 		Path inMemoryPath = Path.of("in-memory");
 		for (int i = 0; i < contracts.size(); i++) {
 			Contract contract = contracts.get(i);
-			if (contract.getIgnored() || contract.getInProgress()) {
-				continue;
-			}
 			String name = contract.getName();
 			if (name == null || name.isBlank()) {
 				name = "contract#" + (i + 1);
 			}
-			validateContract(specIndex, new ContractSource(inMemoryPath, name, contract), violations);
+			ContractFiles.Source source = new ContractFiles.Source(inMemoryPath, name, contract);
+			if (source.skipped() || source.messaging()) {
+				continue;
+			}
+			validateContract(specIndex, source, violations);
 		}
 
 		return new OpenApiVerificationReport(List.copyOf(violations));
@@ -165,7 +164,7 @@ public class OpenApiContractsVerifier {
 		}
 	}
 
-	private void validateContract(OpenApiSpecIndex specIndex, ContractSource contractSource,
+	private void validateContract(OpenApiSpecIndex specIndex, ContractFiles.Source contractSource,
 			List<OpenApiContractViolation> violations) {
 		Contract contract = contractSource.contract();
 		@Nullable String method = ContractDetails.method(contract);
@@ -202,9 +201,6 @@ public class OpenApiContractsVerifier {
 		}
 	}
 
-	private record ContractSource(Path path, String name, Contract contract) {
-	}
-
 	private static final class ContractDetails {
 
 		private ContractDetails() {
@@ -215,7 +211,7 @@ public class OpenApiContractsVerifier {
 			if (contract.getRequest() == null || contract.getRequest().getMethod() == null) {
 				return null;
 			}
-			@Nullable Object value = ContractValueExtractor.extract(contract.getRequest().getMethod());
+			@Nullable Object value = ContractFiles.value(contract.getRequest().getMethod());
 			return value != null ? value.toString().toUpperCase(Locale.ROOT) : null;
 		}
 
@@ -223,11 +219,11 @@ public class OpenApiContractsVerifier {
 			if (contract.getRequest() == null) {
 				return null;
 			}
-			@Nullable Object urlPath = ContractValueExtractor.extract(contract.getRequest().getUrlPath());
+			@Nullable Object urlPath = ContractFiles.value(contract.getRequest().getUrlPath());
 			if (urlPath != null) {
 				return urlPath.toString();
 			}
-			@Nullable Object url = ContractValueExtractor.extract(contract.getRequest().getUrl());
+			@Nullable Object url = ContractFiles.value(contract.getRequest().getUrl());
 			return url != null ? url.toString() : null;
 		}
 
@@ -235,7 +231,7 @@ public class OpenApiContractsVerifier {
 			if (contract.getResponse() == null || contract.getResponse().getStatus() == null) {
 				return null;
 			}
-			@Nullable Object value = ContractValueExtractor.extract(contract.getResponse().getStatus());
+			@Nullable Object value = ContractFiles.value(contract.getResponse().getStatus());
 			if (value == null) {
 				return null;
 			}
@@ -245,101 +241,6 @@ public class OpenApiContractsVerifier {
 			String asString = value.toString();
 			String digits = asString.replaceAll("[^0-9]", "");
 			return digits.isEmpty() ? null : Integer.parseInt(digits);
-		}
-
-	}
-
-	private static final class ContractLoader {
-
-		@SuppressWarnings("rawtypes")
-		private static final List<ContractConverter> CONVERTERS = ServiceLoader.load(ContractConverter.class)
-			.stream()
-			.map(ServiceLoader.Provider::get)
-			.collect(Collectors.toList());
-
-		List<ContractSource> load(Path contractsDir, List<OpenApiContractViolation> violations) {
-			List<ContractSource> contracts = new ArrayList<>();
-			try (var paths = java.nio.file.Files.walk(contractsDir)) {
-				paths.filter(Files::isRegularFile).sorted().forEach(path -> loadContracts(path, contracts, violations));
-			}
-			catch (Exception ex) {
-				violations.add(new OpenApiContractViolation(contractsDir, "Contracts",
-						"Failed to scan contracts directory: " + ex.getMessage()));
-			}
-			return contracts;
-		}
-
-		@SuppressWarnings("rawtypes")
-		private void loadContracts(Path path, List<ContractSource> contracts,
-				List<OpenApiContractViolation> violations) {
-			ParseResult result = ContractParser.parse(path);
-			if (!result.accepted()) {
-				return;
-			}
-			if (result.errorMessage() != null) {
-				violations
-					.add(new OpenApiContractViolation(path, path.getFileName().toString(), result.errorMessage()));
-				return;
-			}
-			if (result.contracts().isEmpty()) {
-				// Accepted but empty — converter may not support this JDK or file format
-				// at runtime.
-				// Skip rather than report as violation (e.g., Java contracts on JDK 25+).
-				return;
-			}
-			for (int i = 0; i < result.contracts().size(); i++) {
-				Contract contract = result.contracts().get(i);
-				String name = contract.getName();
-				if (name == null || name.isBlank()) {
-					name = path.getFileName().toString() + "#" + (i + 1);
-				}
-				contracts.add(new ContractSource(path, name, contract));
-			}
-		}
-
-	}
-
-	private static final class ContractParser {
-
-		private ContractParser() {
-			throw new AssertionError("Utility class");
-		}
-
-		@SuppressWarnings({ "unchecked", "rawtypes" })
-		static ParseResult parse(Path path) {
-			boolean accepted = false;
-			for (ContractConverter converter : ContractLoader.CONVERTERS) {
-				if (converter.isAccepted(path.toFile())) {
-					accepted = true;
-					try {
-						return new ParseResult(true,
-								List.copyOf((Collection<Contract>) converter.convertFrom(path.toFile())), null);
-					}
-					catch (Exception ex) {
-						return new ParseResult(true, List.of(), "Failed to parse contract file: " + ex.getMessage());
-					}
-				}
-			}
-			return new ParseResult(accepted, List.of(), null);
-		}
-
-	}
-
-	private record ParseResult(boolean accepted, List<Contract> contracts, @Nullable String errorMessage) {
-	}
-
-	private static final class ContractValueExtractor {
-
-		private ContractValueExtractor() {
-			throw new AssertionError("Utility class");
-		}
-
-		@Nullable static Object extract(sh.stubborn.contract.spec.internal.@Nullable DslProperty<?> property) {
-			if (property == null) {
-				return null;
-			}
-			@Nullable Object client = property.getClientValue();
-			return client != null ? client : property.getServerValue();
 		}
 
 	}

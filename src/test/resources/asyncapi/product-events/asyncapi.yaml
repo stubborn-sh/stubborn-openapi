@@ -1,0 +1,10 @@
+asyncapi: 3.0.0
+info:
+  title: Product events
+  version: 1.0.0
+channels:
+  product.events:
+    $ref: ./async/channels/product-events.yaml
+operations:
+  publishProductEvents:
+    $ref: ./async/operations/publishProductEvents.yaml
