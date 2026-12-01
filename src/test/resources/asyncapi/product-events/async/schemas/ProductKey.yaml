@@ -1,0 +1,3 @@
+type: string
+pattern: '^SKU-[0-9]+$'
+example: SKU-12345

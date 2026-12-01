@@ -1,0 +1,15 @@
+type: object
+required:
+  - sku
+  - name
+properties:
+  sku:
+    type: string
+    pattern: '^SKU-[0-9]+$'
+  name:
+    type: string
+  description:
+    type: string
+    nullable: true
+  price:
+    $ref: ./Money.yaml

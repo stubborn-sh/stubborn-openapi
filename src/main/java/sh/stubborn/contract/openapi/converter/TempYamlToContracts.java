@@ -28,6 +28,10 @@ import sh.stubborn.contract.verifier.converter.YamlContract;
 import sh.stubborn.contract.verifier.converter.YamlContractConverter;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 
 class TempYamlToContracts {
@@ -39,8 +43,52 @@ class TempYamlToContracts {
 	private final ObjectMapper mapper = new ObjectMapper(new YAMLFactory().disable(YAMLGenerator.Feature.SPLIT_LINES)
 		.enable(YAMLGenerator.Feature.LITERAL_BLOCK_STYLE));
 
+	private final Path tempRoot;
+
 	TempYamlToContracts() {
+		this(Path.of(System.getProperty("java.io.tmpdir")));
+	}
+
+	TempYamlToContracts(Path tempRoot) {
+		this.tempRoot = tempRoot;
 		mapper.setSerializationInclusion(JsonInclude.Include.ALWAYS);
+	}
+
+	/**
+	 * Converts a messaging contract whose {@code outputMessage} may read its body from a
+	 * file relative to {@code baseDir}. The contract is written to its own temporary
+	 * directory with those files copied next to it, because a contract's files are looked
+	 * up relative to the contract file.
+	 */
+	Collection<Contract> convertFromYaml(YamlContract yaml, Path baseDir) {
+		try {
+			Path dir = Files.createTempDirectory(this.tempRoot, "sccasyncapi");
+			copy(yaml.outputMessage.bodyFromFile, baseDir, dir);
+			copy(yaml.outputMessage.bodyFromFileAsBytes, baseDir, dir);
+			File contract = dir.resolve("contract.yml").toFile();
+			mapper.writeValue(contract, yaml);
+			return yamlToContracts.convertFrom(contract);
+		}
+		catch (IOException ex) {
+			throw new ContractVerifierException("Cannot convert contract %s".formatted(yaml.name), ex);
+		}
+	}
+
+	private static void copy(String relativePath, Path baseDir, Path dir) throws IOException {
+		if (relativePath == null) {
+			return;
+		}
+		Path target = dir.resolve(relativePath).normalize();
+		if (!target.startsWith(dir)) {
+			throw new IllegalStateException(
+					"File [%s] must be inside the directory of the document, %s".formatted(relativePath, baseDir));
+		}
+		Path source = baseDir.resolve(relativePath).normalize();
+		if (!Files.isRegularFile(source)) {
+			throw new IllegalStateException("File [%s] is not present in %s".formatted(relativePath, baseDir));
+		}
+		Files.createDirectories(target.getParent());
+		Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
 	}
 
 	Collection<Contract> convertFromYaml(YamlContract yaml) {

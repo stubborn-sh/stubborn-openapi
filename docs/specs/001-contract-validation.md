@@ -57,19 +57,20 @@ report.render();                 // human-readable report string
 ## Business Rules
 
 1. Contracts marked `ignored` or `inProgress` are skipped
-2. Each contract must define a request method, request URL, and response status; otherwise it is a violation
-3. The contract's URL path is matched against OpenAPI paths using segment-by-segment comparison
-4. Path template segments (`{paramName}`) in either the spec or the contract match any value
-5. Query parameters are stripped before path matching
-6. Full URIs (containing `://`) are reduced to their path component before matching
-7. Trailing slashes are normalized (removed) before comparison
-8. If no OpenAPI path matches the contract path, a violation is reported
-9. If a matching path exists but not the HTTP method, a violation is reported
-10. If path and method match but the response status code is not defined, a violation is reported
-11. OpenAPI `default` responses match any status code
-12. OpenAPI wildcard status ranges (`2XX`, `4XX`) match any status starting with that digit
-13. Contract files are discovered recursively from the contracts directory
-14. File formats are detected via SCC's `ContractConverter` SPI (registered through `spring.factories`)
+2. Messaging contracts (an `outputMessage` and no `request`) are skipped: they are checked against an AsyncAPI document instead (see [Feature 6](006-asyncapi-contracts.md))
+3. Each other contract must define a request method, request URL, and response status; otherwise it is a violation
+4. The contract's URL path is matched against OpenAPI paths using segment-by-segment comparison
+5. Path template segments (`{paramName}`) in either the spec or the contract match any value
+6. Query parameters are stripped before path matching
+7. Full URIs (containing `://`) are reduced to their path component before matching
+8. Trailing slashes are normalized (removed) before comparison
+9. If no OpenAPI path matches the contract path, a violation is reported
+10. If a matching path exists but not the HTTP method, a violation is reported
+11. If path and method match but the response status code is not defined, a violation is reported
+12. OpenAPI `default` responses match any status code
+13. OpenAPI wildcard status ranges (`2XX`, `4XX`) match any status starting with that digit
+14. Contract files are discovered recursively from the contracts directory
+15. File formats are detected via SCC's `ContractConverter` SPI (registered through `spring.factories`)
 
 ## Acceptance Criteria
 
@@ -118,6 +119,12 @@ report.render();                 // human-readable report string
 ### In-Progress Contracts Are Skipped
 
 **Given** a contract marked as `inProgress: true`
+**When** I validate it against any OpenAPI spec
+**Then** no violation is reported for that contract
+
+### Messaging Contracts Are Skipped
+
+**Given** a contract with an `outputMessage` and no `request`
 **When** I validate it against any OpenAPI spec
 **Then** no violation is reported for that contract
 

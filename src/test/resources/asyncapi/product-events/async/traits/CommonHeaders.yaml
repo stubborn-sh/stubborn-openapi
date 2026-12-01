@@ -1,0 +1,10 @@
+headers:
+  type: object
+  required:
+    - eventType
+  properties:
+    eventType:
+      type: string
+      enum:
+        - PRODUCT_UPSERTED
+        - PRODUCT_DELETED
