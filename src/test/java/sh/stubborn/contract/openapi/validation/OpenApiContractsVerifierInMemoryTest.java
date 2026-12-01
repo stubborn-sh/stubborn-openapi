@@ -85,7 +85,7 @@ class OpenApiContractsVerifierInMemoryTest {
 		// then
 		assertThat(report.hasViolations()).isTrue();
 		assertThat(report.violations()).hasSize(1);
-		assertThat(report.violations().getFirst().message()).contains("POST /api/orders/1");
+		assertThat(report.violations().get(0).message()).contains("POST /api/orders/1");
 	}
 
 	@Test
@@ -106,7 +106,7 @@ class OpenApiContractsVerifierInMemoryTest {
 		// then
 		assertThat(report.hasViolations()).isTrue();
 		assertThat(report.violations()).hasSize(1);
-		assertThat(report.violations().getFirst().message()).contains("No OpenAPI path matches");
+		assertThat(report.violations().get(0).message()).contains("No OpenAPI path matches");
 	}
 
 	@Test
@@ -127,7 +127,7 @@ class OpenApiContractsVerifierInMemoryTest {
 		// then
 		assertThat(report.hasViolations()).isTrue();
 		assertThat(report.violations()).hasSize(1);
-		assertThat(report.violations().getFirst().message()).contains("No OpenAPI response status 404");
+		assertThat(report.violations().get(0).message()).contains("No OpenAPI response status 404");
 	}
 
 	@Test

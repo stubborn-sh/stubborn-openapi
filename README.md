@@ -15,6 +15,8 @@ Validates [Spring Cloud Contract](https://spring.io/projects/spring-cloud-contra
 
 ## Usage
 
+Requires Java 17 or later.
+
 Add the dependency:
 
 ```xml
