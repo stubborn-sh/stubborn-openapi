@@ -83,7 +83,7 @@ x-contracts:
 7. A message whose payload is `type: 'null'` gives a tombstone contract (`metadata.kafka.outputMessage.tombstone: true`, no body)
 8. `key` and `keyMatcher` go to `metadata.kafka.outputMessage`; a key schema's `pattern` is **not** turned into a `keyMatcher` on its own: an exact key is the stronger check
 9. `bodyFromFile` and `bodyFromFileAsBytes` are relative to the document's directory and must be inside it
-10. Contracts are selected by `serviceName` with the `scc.enabled.service-names` system property, as for OpenAPI
+10. Contracts are selected by `serviceName` with the `scc.enabled.service-names` system property (and scoped to the immediate parent directory when it matches a service name, see [Feature 7](007-service-grouped-contracts.md)), as for OpenAPI
 
 ### Validator
 

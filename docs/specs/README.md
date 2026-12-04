@@ -8,6 +8,7 @@
 | 4 | Multi-Format Support | [004-multi-format-support.md](004-multi-format-support.md) | Done |
 | 5 | CLI Validation | [005-cli-validation.md](005-cli-validation.md) | Done |
 | 6 | AsyncAPI 3 Contracts (Conversion and Validation) | [006-asyncapi-contracts.md](006-asyncapi-contracts.md) | Done |
+| 7 | Service-Grouped Contract Conversion and Export | [007-service-grouped-contracts.md](007-service-grouped-contracts.md) | Done |
 
 ## Spec Template
 

@@ -143,6 +143,44 @@ OpenAPI validator skips messaging contracts, so one directory can hold both. Pay
 Avro or Protobuf `schemaFormat`s are not checked. See
 [the feature spec](docs/specs/006-asyncapi-contracts.md) for every rule.
 
+## Multi-service specifications
+
+When a single OpenAPI 3 or AsyncAPI 3 specification carries `x-contracts` for multiple
+services (e.g. `orders-service` and `inventory-service`), two workflows produce isolated
+`contracts/<serviceName>/` and `mappings/<serviceName>/` directories in the stubs jar:
+
+1. **Export from one specification file** (recommended when one bundled spec serves
+   several services):
+
+   ```bash
+   java -cp ... sh.stubborn.contract.openapi.converter.ExportContractsMain \
+       api.yaml \
+       target/generated-contracts \
+       orders-service,inventory-service
+   ```
+
+   This parses the specification once and writes SCC YAML contracts to
+   `target/generated-contracts/orders-service/*.yml` and
+   `target/generated-contracts/inventory-service/*.yml` (copying any referenced
+   `bodyFromFile` payloads alongside them), ready for the Stubborn Contract Maven or
+   Gradle plugin. The third argument is optional (`scc.enabled.service-names` is used
+   when omitted, or all services when unset). The same functionality is available from
+   Java via `ContractsExporter`.
+
+2. **Directory-scoped SPI conversion** (when specs sit directly under `src/contracts/`):
+
+   ```
+   src/contracts/orders-service/api.yaml
+   src/contracts/inventory-service/api.yaml
+   ```
+
+   With `-Dscc.enabled.service-names=orders-service,inventory-service` (or unset),
+   `OpenApiContractConverter` and `AsyncApiContractConverter` scope each file to its
+   immediate parent directory's service name, so each directory receives only its own
+   contracts and WireMock mappings.
+
+See [the feature spec](docs/specs/007-service-grouped-contracts.md) for every rule.
+
 ## Links
 
 - [Stubborn](https://stubborn.sh) -- contract governance platform
