@@ -105,7 +105,7 @@ paths:
 12. Response body and headers come from response-level `x-contracts`
 13. Response Content-Type is derived from the OpenAPI response content media type
 14. Matchers (body, headers, cookies, query parameters, URL, multipart) support `regex`, `predefined`, `command`, `regexType`, `type`, `minOccurrence`, `maxOccurrence`
-15. The `serviceName` property enables filtering contracts by service via the `scc.enabled.service-names` system property (comma-separated list); if the property is unset, all contracts are included
+15. The `serviceName` property enables filtering contracts by service via the `scc.enabled.service-names` system property (comma-separated list); if the property is unset, all contracts are included. When the specification sits inside a directory named after one of its services, conversion of that file is scoped to that service (see [Feature 7](007-service-grouped-contracts.md))
 16. File acceptance checks the first non-comment line for `openapi`, `swagger`, `"openapi"`, `"swagger"`, or `{` to quickly reject non-OpenAPI files
 17. `convertTo` (Contract to OpenAPI) is not supported and throws `UnsupportedOperationException`
 
