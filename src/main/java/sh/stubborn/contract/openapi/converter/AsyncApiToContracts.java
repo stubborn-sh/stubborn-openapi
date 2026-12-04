@@ -16,13 +16,19 @@
 
 package sh.stubborn.contract.openapi.converter;
 
+import java.io.File;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.commons.lang3.StringUtils;
 import sh.stubborn.contract.openapi.asyncapi.AsyncApiDocument;
 import sh.stubborn.contract.openapi.asyncapi.AsyncApiMessage;
 import sh.stubborn.contract.openapi.asyncapi.AsyncApiOperation;
@@ -48,18 +54,41 @@ class AsyncApiToContracts {
 
 	private static final String CONTRACT_ID = "contractId";
 
+	private static final String SERVICE_NAME = "serviceName";
+
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
 	private final ServiceNameVerifier serviceNameVerifier = new ServiceNameVerifier();
 
 	Stream<YamlContract> convert(AsyncApiDocument document) {
+		return convertWithServiceName(document, serviceNameVerifier::checkServiceEnabled)
+			.map(NamedYamlContract::contract);
+	}
+
+	Stream<YamlContract> convert(AsyncApiDocument document, File sourceFile) {
+		Predicate<String> filter = serviceNameVerifier.filterFor(sourceFile, declaredServiceNames(document));
+		return convertWithServiceName(document, filter).map(NamedYamlContract::contract);
+	}
+
+	Stream<NamedYamlContract> convertWithServiceName(AsyncApiDocument document, Predicate<String> serviceFilter) {
 		return document.operations()
 			.stream()
 			.filter(AsyncApiOperation::sends)
 			.flatMap((operation) -> operation.contracts()
 				.stream()
-				.filter((contract) -> serviceNameVerifier.checkServiceEnabled(get(contract, "serviceName")))
-				.map((contract) -> toContract(operation, contract)));
+				.filter((contract) -> serviceFilter.test(get(contract, SERVICE_NAME)))
+				.map((contract) -> new NamedYamlContract(get(contract, SERVICE_NAME),
+						toContract(operation, contract))));
+	}
+
+	Set<String> declaredServiceNames(AsyncApiDocument document) {
+		return document.operations()
+			.stream()
+			.filter(AsyncApiOperation::sends)
+			.flatMap((operation) -> operation.contracts().stream())
+			.map((contract) -> (String) get(contract, SERVICE_NAME))
+			.filter(StringUtils::isNotBlank)
+			.collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	private YamlContract toContract(AsyncApiOperation operation, Map<String, Object> contract) {

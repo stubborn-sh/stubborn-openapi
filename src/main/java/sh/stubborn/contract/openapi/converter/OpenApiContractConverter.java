@@ -16,19 +16,20 @@
 
 package sh.stubborn.contract.openapi.converter;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+
 import io.swagger.v3.oas.models.PathItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import sh.stubborn.contract.spec.Contract;
 import sh.stubborn.contract.spec.ContractConverter;
-
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
-import java.io.IOException;
-import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
 
 public class OpenApiContractConverter implements ContractConverter<Collection<PathItem>> {
 
@@ -42,7 +43,7 @@ public class OpenApiContractConverter implements ContractConverter<Collection<Pa
 
 	@Override
 	public boolean isAccepted(File file) {
-		String name = file.getName().toLowerCase();
+		String name = file.getName().toLowerCase(Locale.ROOT);
 		if (!name.endsWith(".yml") && !name.endsWith(".yaml") && !name.endsWith(".json")) {
 			return false;
 		}
@@ -50,7 +51,7 @@ public class OpenApiContractConverter implements ContractConverter<Collection<Pa
 			return false;
 		}
 		try {
-			return oa3ToScc.convert(oa3Parser.parseOpenAPI(file)).anyMatch(Objects::nonNull);
+			return oa3ToScc.hasContracts(oa3Parser.parseOpenAPI(file));
 		}
 		catch (Exception e) {
 			log.debug("File is not an OpenAPI specification: {}", file.getName());
@@ -58,8 +59,8 @@ public class OpenApiContractConverter implements ContractConverter<Collection<Pa
 		return false;
 	}
 
-	private boolean looksLikeOpenApi(File file) {
-		try (var reader = new BufferedReader(new FileReader(file))) {
+	static boolean looksLikeOpenApi(File file) {
+		try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
 			String line;
 			while ((line = reader.readLine()) != null) {
 				String trimmed = line.trim();
@@ -80,7 +81,7 @@ public class OpenApiContractConverter implements ContractConverter<Collection<Pa
 	@Override
 	public Collection<Contract> convertFrom(File file) {
 		try {
-			return oa3ToScc.convert(oa3Parser.parseOpenAPI(file))
+			return oa3ToScc.convert(oa3Parser.parseOpenAPI(file), file)
 				.map(tempYamlToContracts::convertFromYaml)
 				.flatMap(Collection::stream)
 				.toList();

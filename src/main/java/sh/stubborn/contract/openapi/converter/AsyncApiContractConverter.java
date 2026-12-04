@@ -76,7 +76,7 @@ public class AsyncApiContractConverter implements ContractConverter<Collection<A
 	public Collection<Contract> convertFrom(File file) {
 		try {
 			Path documentDir = file.toPath().toAbsolutePath().getParent();
-			return asyncApiToContracts.convert(AsyncApiDocument.read(file.toPath()))
+			return asyncApiToContracts.convert(AsyncApiDocument.read(file.toPath()), file)
 				.map((yaml) -> tempYamlToContracts.convertFromYaml(yaml, documentDir))
 				.flatMap(Collection::stream)
 				.toList();
