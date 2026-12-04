@@ -122,6 +122,45 @@ class AsyncApiContractConverterTest {
 	}
 
 	@Test
+	void scopes_multi_service_asyncapi_contracts_to_parent_directory() throws IOException {
+		String multiServiceDoc = """
+				asyncapi: 3.0.0
+				channels:
+				  orders:
+				    address: orders.events
+				    messages:
+				      OrderEvent:
+				        x-contracts: [{ contractId: 1, key: ORD-1 }]
+				  inventory:
+				    address: inventory.events
+				    messages:
+				      InventoryEvent:
+				        x-contracts: [{ contractId: 1, key: SKU-1 }]
+				operations:
+				  publishOrder:
+				    action: send
+				    channel: { $ref: '#/channels/orders' }
+				    x-contracts:
+				      - { contractId: 1, name: publishOrder-created, serviceName: orders-service, triggeredBy: order() }
+				  publishInventory:
+				    action: send
+				    channel: { $ref: '#/channels/inventory' }
+				    x-contracts:
+				      - { contractId: 1, name: publishInventory-updated, serviceName: inventory-service, triggeredBy: stock() }
+				""";
+		Path ordersDir = Files.createDirectories(this.dir.resolve("orders-service"));
+		Path inventoryDir = Files.createDirectories(this.dir.resolve("inventory-service"));
+		File ordersDoc = Files.writeString(ordersDir.resolve("asyncapi.yaml"), multiServiceDoc).toFile();
+		File inventoryDoc = Files.writeString(inventoryDir.resolve("asyncapi.yaml"), multiServiceDoc).toFile();
+		System.setProperty(ServiceNameVerifier.SERVICE_NAME_KEY, "orders-service,inventory-service");
+
+		assertThat(this.converter.convertFrom(ordersDoc)).extracting(Contract::getName)
+			.containsExactly("publishOrder-created");
+		assertThat(this.converter.convertFrom(inventoryDoc)).extracting(Contract::getName)
+			.containsExactly("publishInventory-updated");
+	}
+
+	@Test
 	void is_not_mistaken_for_a_yaml_contract() {
 		assertThat(YamlContractConverter.INSTANCE.isAccepted(PRODUCT_EVENTS)).isFalse();
 	}
