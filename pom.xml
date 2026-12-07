@@ -43,10 +43,10 @@
 		<java.version>17</java.version>
 
 		<!-- Stubborn Contract -->
-		<stubborn-contract.version>0.2.2</stubborn-contract.version>
+		<stubborn-contract.version>0.2.4</stubborn-contract.version>
 
 		<!-- Swagger / OpenAPI parser -->
-		<swagger-parser.version>2.1.48</swagger-parser.version>
+		<swagger-parser.version>2.1.49</swagger-parser.version>
 		<!-- JSON Schema validation (AsyncAPI); same version swagger-parser brings in -->
 		<json-schema-validator.version>1.5.9</json-schema-validator.version>
 
@@ -60,7 +60,7 @@
 		<pmd-plugin.version>3.28.0</pmd-plugin.version>
 
 		<!-- Null safety -->
-		<nullaway.version>0.14.3</nullaway.version>
+		<nullaway.version>0.14.4</nullaway.version>
 		<jspecify.version>1.0.1</jspecify.version>
 
 		<!-- Testing -->
