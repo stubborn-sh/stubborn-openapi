@@ -30,6 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
 import sh.stubborn.contract.spec.Contract;
 import sh.stubborn.contract.verifier.converter.RecursiveFilesConverter;
 import sh.stubborn.contract.verifier.converter.ToYamlConverter;
+import sh.stubborn.contract.verifier.converter.YamlContract;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -222,6 +223,133 @@ class OpenApiContractConverterTest {
 		assertThat(mappingsDir.resolve("orders-service/getInventory-success.json")).doesNotExist();
 		assertThat(mappingsDir.resolve("inventory-service/getInventory-success.json")).isRegularFile();
 		assertThat(mappingsDir.resolve("inventory-service/getOrder-success.json")).doesNotExist();
+	}
+
+	@Test
+	void supports_absent_query_parameter_matcher_on_get_without_null_query_param() throws IOException {
+		String specWithAbsentQueryParam = """
+				openapi: 3.0.3
+				info:
+				  title: Orders API
+				  version: 1.0.0
+				paths:
+				  /orders/{id}/items:
+				    get:
+				      operationId: getOrderItems
+				      parameters:
+				        - name: id
+				          in: path
+				          required: true
+				          schema:
+				            type: string
+				        - name: status
+				          in: query
+				          required: false
+				          schema:
+				            type: string
+				            enum: [PENDING, FAILED]
+				          x-contracts:
+				            - contractId: 1
+				              matchers:
+				                - type: absent
+				      x-contracts:
+				        - contractId: 1
+				          name: getOrderItems-unfiltered
+				          serviceName: orders-service
+				          contractPath: /orders/42/items
+				      responses:
+				        "200":
+				          description: Items list
+				          content:
+				            application/json:
+				              schema:
+				                type: array
+				                items:
+				                  type: string
+				          x-contracts:
+				            - contractId: 1
+				              body:
+				                - item-1
+				""";
+		File specFile = write(Path.of("absent/api.yaml"), specWithAbsentQueryParam);
+		List<YamlContract> converted = new Oa3ToScc().convert(new Oa3Parser().parseOpenAPI(specFile), specFile)
+			.toList();
+
+		assertThat(converted).hasSize(1);
+		YamlContract.Request request = converted.get(0).request;
+		assertThat(request.queryParameters).isEmpty();
+		assertThat(request.matchers.queryParameters).hasSize(1);
+		assertThat(request.matchers.queryParameters.get(0).key).isEqualTo("status");
+		assertThat(request.matchers.queryParameters.get(0).type).isEqualTo(YamlContract.MatchingType.absent);
+
+		Path exportedDir = this.dir.resolve("absent-exported");
+		new ContractsExporter().export(specFile.toPath(), exportedDir);
+		String exportedYaml = Files.readString(exportedDir.resolve("orders-service/getOrderItems-unfiltered.yml"));
+		assertThat(exportedYaml).doesNotContain("status: null").contains("type: \"absent\"");
+	}
+
+	@Test
+	void supports_operation_level_request_matchers_on_get_without_request_body() throws IOException {
+		String specWithRequestMatchers = """
+				openapi: 3.0.3
+				info:
+				  title: Orders API
+				  version: 1.0.0
+				paths:
+				  /orders/{id}/items:
+				    get:
+				      operationId: getOrderItems
+				      x-contracts:
+				        - contractId: 1
+				          name: getOrderItems-requestMatchers
+				          serviceName: orders-service
+				          contractPath: /orders/42/items
+				          headers:
+				            X-Trace-Id: abc-123
+				          request:
+				            matchers:
+				              url:
+				                regex: "/orders/[0-9]+/items"
+				              queryParameters:
+				                - key: status
+				                  type: absent
+				              headers:
+				                - key: X-Trace-Id
+				                  regex: "[a-z]+-[0-9]+"
+				      responses:
+				        "200":
+				          description: Items list
+				          content:
+				            application/json:
+				              schema:
+				                type: array
+				                items:
+				                  type: string
+				          x-contracts:
+				            - contractId: 1
+				              body:
+				                - item-1
+				""";
+		File specFile = write(Path.of("op-matchers-contracts/orders-service/api.yaml"), specWithRequestMatchers);
+		List<YamlContract> converted = new Oa3ToScc().convert(new Oa3Parser().parseOpenAPI(specFile), specFile)
+			.toList();
+
+		assertThat(converted).hasSize(1);
+		YamlContract.Request request = converted.get(0).request;
+		assertThat(request.queryParameters).isEmpty();
+		assertThat(request.matchers.url.regex).isEqualTo("/orders/[0-9]+/items");
+		assertThat(request.matchers.queryParameters).hasSize(1);
+		assertThat(request.matchers.queryParameters.get(0).key).isEqualTo("status");
+		assertThat(request.matchers.queryParameters.get(0).type).isEqualTo(YamlContract.MatchingType.absent);
+
+		Path contractsDir = this.dir.resolve("op-matchers-contracts");
+		Path mappingsDir = this.dir.resolve("op-matchers-mappings");
+		ToYamlConverter.replaceContractWithYaml(contractsDir.toFile());
+		new RecursiveFilesConverter(mappingsDir.toFile(), contractsDir.toFile(), List.of(), ".*", true).processFiles();
+
+		String mappingJson = Files.readString(mappingsDir.resolve("orders-service/getOrderItems-requestMatchers.json"));
+		assertThat(mappingJson).contains("\"urlPathPattern\" : \"/orders/[0-9]+/items\"")
+			.contains("\"matches\" : \"[a-z]+-[0-9]+\"");
 	}
 
 }

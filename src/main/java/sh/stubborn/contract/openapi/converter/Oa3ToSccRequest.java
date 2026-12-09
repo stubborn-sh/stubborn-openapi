@@ -62,7 +62,10 @@ class Oa3ToSccRequest {
 			.filter(parameter -> List.of(PATH, QUERY).contains(parameter.getIn()))
 			.forEach(parameter -> {
 				Map<String, Object> contractParam = xContracts(parameter.getExtensions(), contractId);
-				yamlRequest.queryParameters.put(parameter.getName(), get(contractParam, VALUE));
+				Object value = get(contractParam, VALUE);
+				if (value != null) {
+					yamlRequest.queryParameters.put(parameter.getName(), value);
+				}
 				getOrDefault(contractParam, MATCHERS, EMPTY_LIST).forEach(matcher -> {
 					YamlContract.QueryParameterMatcher queryParameterMatcher = new YamlContract.QueryParameterMatcher();
 					queryParameterMatcher.key = parameter.getName();
@@ -79,7 +82,10 @@ class Oa3ToSccRequest {
 			.filter(parameter -> Objects.equals(HEADER, parameter.getIn()))
 			.forEach(parameter -> {
 				Map<String, Object> contractParam = xContracts(parameter.getExtensions(), contractId);
-				yamlRequest.headers.put(parameter.getName(), get(contractParam, VALUE));
+				Object value = get(contractParam, VALUE);
+				if (value != null) {
+					yamlRequest.headers.put(parameter.getName(), value);
+				}
 				List<YamlContract.HeadersMatcher> requestHeaderMatchers = buildHeaderMatchers(
 						xContracts(parameter.getExtensions(), contractId), parameter.getName());
 				yamlRequest.matchers.headers.addAll(requestHeaderMatchers);
@@ -92,7 +98,10 @@ class Oa3ToSccRequest {
 			.filter(parameter -> Objects.equals(COOKIE, parameter.getIn()))
 			.forEach(parameter -> {
 				Map<String, Object> contractParam = xContracts(parameter.getExtensions(), contractId);
-				yamlRequest.cookies.put(parameter.getName(), get(contractParam, VALUE));
+				Object value = get(contractParam, VALUE);
+				if (value != null) {
+					yamlRequest.cookies.put(parameter.getName(), value);
+				}
 			});
 
 		// request body
@@ -128,6 +137,7 @@ class Oa3ToSccRequest {
 		}
 
 		// matchers
+		convertMatchers(getOrDefault(request, MATCHERS, EMPTY_MAP), yamlRequest);
 		convertMatchers(getOrDefault(requestBody, MATCHERS, EMPTY_MAP), yamlRequest);
 
 		return yamlRequest;
@@ -149,8 +159,14 @@ class Oa3ToSccRequest {
 	}
 
 	private void convertMatchers(Map<String, Object> matchers, YamlContract.Request request) {
-		// request body url matchers
-		request.matchers.url = buildKeyValueMatcher(getOrDefault(matchers, URL, EMPTY_MAP));
+		if (matchers.isEmpty()) {
+			return;
+		}
+		// url matchers
+		Map<String, Object> urlMatchers = getOrDefault(matchers, URL, EMPTY_MAP);
+		if (!urlMatchers.isEmpty()) {
+			request.matchers.url = buildKeyValueMatcher(urlMatchers);
+		}
 
 		// request body headers matchers
 		request.matchers.headers
