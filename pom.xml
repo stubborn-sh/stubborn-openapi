@@ -43,7 +43,7 @@
 		<java.version>17</java.version>
 
 		<!-- Stubborn Contract -->
-		<stubborn-contract.version>0.2.4</stubborn-contract.version>
+		<stubborn-contract.version>0.2.5</stubborn-contract.version>
 
 		<!-- Swagger / OpenAPI parser -->
 		<swagger-parser.version>2.1.49</swagger-parser.version>
